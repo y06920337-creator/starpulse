@@ -95,6 +95,9 @@
     searchInput: el('searchInput'),
     languageSelect: el('languageSelect'),
     minStarsInput: el('minStarsInput'),
+    minGainInput: el('minGainInput'),
+    createdSelect: el('createdSelect'),
+    sortSelect: el('sortSelect'),
     listTitle: el('listTitle'),
     listSub: el('listSub'),
     matchCount: el('matchCount'),
@@ -123,6 +126,9 @@
     search: '',
     minStars: 1000,
     defaultMinStars: 1000,
+    minGain: 0,
+    createdDays: 0,
+    sort: 'gain',
     loadedOnce: false,
     loading: false,
     shareUrl: null,
@@ -274,10 +280,20 @@
           Number.isFinite(rawMin) && rawMin > 0
             ? Math.max(state.defaultMinStars, Math.round(rawMin))
             : state.defaultMinStars;
+        const rawGain = Number(params.get('gain'));
+        state.minGain =
+          Number.isFinite(rawGain) && rawGain > 0 ? Math.round(rawGain) : 0;
+        const rawAge = Number(params.get('age'));
+        state.createdDays = [7, 30, 90, 180, 365].includes(rawAge) ? rawAge : 0;
+        const rawSort = params.get('sort');
+        state.sort = ['gain', 'stars', 'new'].includes(rawSort) ? rawSort : 'gain';
 
         els.searchInput.value = state.search;
         els.minStarsInput.min = String(state.defaultMinStars);
         els.minStarsInput.value = String(state.minStars);
+        els.minGainInput.value = String(state.minGain);
+        els.createdSelect.value = String(state.createdDays);
+        els.sortSelect.value = state.sort;
       }
 
       buildLanguageOptions();
@@ -326,9 +342,8 @@
     els.statLanguages.textContent = languages.size ? formatNumber(languages.size) : '—';
 
     const days = Number(state.meta.window_days) || 7;
-    els.listTitle.textContent = days === 7 ? '本周飙升榜' : `近 ${days} 天飙升榜`;
-    els.listSub.textContent = `按近 ${days} 天净增 star 数排序`;
     els.heroLede.textContent = `GitHub 不提供历史星数。星速榜每天记录一次 star 快照，再对比 ${days} 天前的数据，按真实净增星数排行。`;
+    updateListHeading();
   }
 
   function updateUpdatedLine() {
@@ -432,15 +447,78 @@
     return value;
   }
 
+  function readMinGain() {
+    const raw = els.minGainInput.value.trim();
+    const parsed = Number(raw);
+    const value = Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : 0;
+    state.minGain = value;
+    return value;
+  }
+
+  function compareRepos(a, b) {
+    const sort = state.sort;
+    if (sort === 'stars') {
+      const stars = (Number(b.s) || 0) - (Number(a.s) || 0);
+      if (stars) return stars;
+      const gain = (Number(b.g) || 0) - (Number(a.g) || 0);
+      if (gain) return gain;
+    } else if (sort === 'new') {
+      const created = String(b.c || '').localeCompare(String(a.c || ''));
+      if (created) return created;
+      const gain = (Number(b.g) || 0) - (Number(a.g) || 0);
+      if (gain) return gain;
+    } else {
+      const gain = (Number(b.g) || 0) - (Number(a.g) || 0);
+      if (gain) return gain;
+      const stars = (Number(b.s) || 0) - (Number(a.s) || 0);
+      if (stars) return stars;
+    }
+    return String(a.f || '').localeCompare(String(b.f || ''));
+  }
+
+  function updateListHeading() {
+    if (!state.meta) return;
+    const days = Number(state.meta.window_days) || 7;
+    let title;
+    let subtitle;
+    if (state.sort === 'stars') {
+      title = days === 7 ? '本周高星榜' : `近 ${days} 天高星榜`;
+      subtitle = '按总 star 数排序';
+    } else if (state.sort === 'new') {
+      title = days === 7 ? '本周新秀榜' : `近 ${days} 天新秀榜`;
+      subtitle = '按创建时间从新到旧排序';
+    } else {
+      title = days === 7 ? '本周飙升榜' : `近 ${days} 天飙升榜`;
+      subtitle = `按近 ${days} 天净增 star 数排序`;
+    }
+    els.listTitle.textContent = title;
+    els.listSub.textContent = subtitle;
+  }
+
   function applyFilters() {
     if (!state.meta) return;
     const search = state.search.trim().toLowerCase();
     const language = state.language;
     const minStars = state.minStars;
+    const minGain = state.minGain;
+    const createdDays = state.createdDays;
+    let createdCutoff = null;
+    if (createdDays > 0) {
+      const baseValue = state.meta.window_end || new Date().toISOString().slice(0, 10);
+      const baseTime = Date.parse(`${baseValue}T00:00:00Z`);
+      if (Number.isFinite(baseTime)) {
+        createdCutoff = baseTime - createdDays * 24 * 60 * 60 * 1000;
+      }
+    }
 
     state.filtered = state.repos.filter((repo) => {
       const stars = Number(repo.s) || 0;
       if (stars < minStars) return false;
+      if ((Number(repo.g) || 0) < minGain) return false;
+      if (createdCutoff !== null) {
+        const createdAt = Date.parse(`${repo.c || ''}T00:00:00Z`);
+        if (!Number.isFinite(createdAt) || createdAt < createdCutoff) return false;
+      }
       if (language) {
         if (language === '__none__') {
           if (repo.l) return false;
@@ -454,9 +532,11 @@
       }
       return true;
     });
+    state.filtered.sort(compareRepos);
 
     renderRows();
     updateListMeta();
+    updateListHeading();
     updateUrl();
   }
 
@@ -556,7 +636,10 @@
     const filtersActive =
       Boolean(state.search.trim()) ||
       Boolean(state.language) ||
-      state.minStars !== state.defaultMinStars;
+      state.minStars !== state.defaultMinStars ||
+      state.minGain > 0 ||
+      state.createdDays > 0 ||
+      state.sort !== 'gain';
 
     els.matchCount.textContent = `${formatNumber(total)} 个项目`;
     els.resetFilters.hidden = !filtersActive;
@@ -577,6 +660,9 @@
       const query = state.search.trim();
       if (query) params.set('q', query);
       if (state.minStars !== state.defaultMinStars) params.set('min', String(state.minStars));
+      if (state.minGain > 0) params.set('gain', String(state.minGain));
+      if (state.createdDays > 0) params.set('age', String(state.createdDays));
+      if (state.sort !== 'gain') params.set('sort', state.sort);
       const search = params.toString();
       const next = `${window.location.pathname}${search ? `?${search}` : ''}${window.location.hash}`;
       window.history.replaceState(null, '', next);
@@ -589,10 +675,16 @@
     state.search = '';
     state.language = '';
     state.minStars = state.defaultMinStars;
+    state.minGain = 0;
+    state.createdDays = 0;
+    state.sort = 'gain';
     state.visible = PAGE_SIZE;
     els.searchInput.value = '';
     els.languageSelect.value = '';
     els.minStarsInput.value = String(state.defaultMinStars);
+    els.minGainInput.value = '0';
+    els.createdSelect.value = '0';
+    els.sortSelect.value = 'gain';
     applyFilters();
   }
 
@@ -667,6 +759,19 @@
     return `${text.slice(0, low).trimEnd()}…`;
   }
 
+  function shareHeadline() {
+    const days = Number(state.meta && state.meta.window_days) || 7;
+    if (state.sort === 'stars') return 'GitHub 新项目高星榜';
+    if (state.sort === 'new') return 'GitHub 最新创建的项目';
+    return `近 ${days} 天 GitHub 升星最快`;
+  }
+
+  function shareSortLabel() {
+    if (state.sort === 'stars') return '按总 star 排序';
+    if (state.sort === 'new') return '按创建时间排序';
+    return '按净增 star 排序';
+  }
+
   function drawShareCanvas(list) {
     const meta = state.meta || {};
     const palette = sharePalette();
@@ -704,7 +809,7 @@
     ctx.fillStyle = palette.accent;
     ctx.fillText('STARPULSE · 每周榜单', left, 82);
 
-    const title = `近 ${Number(meta.window_days) || 7} 天 GitHub 升星最快`;
+    const title = shareHeadline();
     ctx.font = `800 60px ${CANVAS_FONT_STACK}`;
     const titleGradient = ctx.createLinearGradient(left, 0, right, 0);
     titleGradient.addColorStop(0, palette.accent);
@@ -715,7 +820,7 @@
 
     ctx.font = `500 24px ${CANVAS_FONT_STACK}`;
     ctx.fillStyle = palette.muted;
-    const windowText = `${meta.window_start || '—'} → ${meta.window_end || '—'} · 按净增 star 排序`;
+    const windowText = `${meta.window_start || '—'} → ${meta.window_end || '—'} · ${shareSortLabel()}`;
     ctx.fillText(fitText(ctx, windowText, right - left), left, 214);
 
     ctx.font = `500 20px ${CANVAS_FONT_STACK}`;
@@ -897,7 +1002,8 @@
       await navigator.share({
         files: [state.shareFile],
         title: '星速榜 · StarPulse',
-        text: '近 7 天 GitHub 升星最快的项目',
+        text:
+          state.sort === 'gain' ? `${shareHeadline()}的项目` : shareHeadline(),
       });
     } catch (error) {
       if (error && error.name === 'AbortError') return;
@@ -951,6 +1057,38 @@
       if (!state.meta) return;
       const value = readMinStars();
       els.minStarsInput.value = String(value);
+      state.visible = PAGE_SIZE;
+      applyFilters();
+    });
+
+    els.minGainInput.addEventListener(
+      'input',
+      debounce(() => {
+        if (!state.meta) return;
+        readMinGain();
+        state.visible = PAGE_SIZE;
+        applyFilters();
+      }, 260)
+    );
+
+    els.minGainInput.addEventListener('change', () => {
+      if (!state.meta) return;
+      const value = readMinGain();
+      els.minGainInput.value = String(value);
+      state.visible = PAGE_SIZE;
+      applyFilters();
+    });
+
+    els.createdSelect.addEventListener('change', () => {
+      if (!state.meta) return;
+      state.createdDays = Number(els.createdSelect.value) || 0;
+      state.visible = PAGE_SIZE;
+      applyFilters();
+    });
+
+    els.sortSelect.addEventListener('change', () => {
+      if (!state.meta) return;
+      state.sort = els.sortSelect.value || 'gain';
       state.visible = PAGE_SIZE;
       applyFilters();
     });

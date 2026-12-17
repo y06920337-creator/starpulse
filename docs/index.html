@@ -126,8 +126,31 @@
           </select>
         </label>
         <label class="field">
-          <span class="field-label">最低 star</span>
+          <span class="field-label">最低总星</span>
           <input id="minStarsInput" type="number" inputmode="numeric" min="1000" step="500" value="1000">
+        </label>
+        <label class="field">
+          <span class="field-label">最低周增</span>
+          <input id="minGainInput" type="number" inputmode="numeric" min="0" step="100" value="0">
+        </label>
+        <label class="field">
+          <span class="field-label">创建时间</span>
+          <select id="createdSelect">
+            <option value="0">不限</option>
+            <option value="7">近 7 天</option>
+            <option value="30">近 30 天</option>
+            <option value="90">近 90 天</option>
+            <option value="180">近 180 天</option>
+            <option value="365">近一年</option>
+          </select>
+        </label>
+        <label class="field field-sort">
+          <span class="field-label">排序</span>
+          <select id="sortSelect">
+            <option value="gain">周增最多</option>
+            <option value="stars">总星最多</option>
+            <option value="new">最新创建</option>
+          </select>
         </label>
       </div>
 
@@ -157,7 +180,7 @@
       <div class="empty-state" id="emptyState" hidden>
         <div class="empty-mark" aria-hidden="true">⌕</div>
         <h3>没有符合条件的项目</h3>
-        <p>换个关键词，或降低最低 star 门槛再试试。</p>
+        <p>换个关键词，或降低最低总星 / 周增、放宽创建时间再试试。</p>
       </div>
 
       <div class="more-wrap">
@@ -180,7 +203,7 @@
         <button class="icon-btn close-btn" id="closeDialog" type="button" aria-label="关闭">×</button>
       </div>
       <div class="share-preview"><img id="sharePreview" alt="榜单分享图预览"></div>
-      <p class="share-hint">图片包含当前筛选结果中的 Top 10。数据窗口和项目信息以生成时为准；手机端如果无法直接下载，可以长按预览图保存。</p>
+      <p class="share-hint">图片包含当前筛选和排序结果中的前 10 个。数据窗口和项目信息以生成时为准；手机端如果无法直接下载，可以长按预览图保存。</p>
       <div class="modal-actions">
         <button class="btn primary" id="downloadImage" type="button">下载图片</button>
         <button class="btn" id="nativeShare" type="button" hidden>分享到…</button>

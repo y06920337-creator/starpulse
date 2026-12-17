@@ -1128,6 +1128,9 @@ a:focus-visible {
   }
 
   .controls {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: end;
     padding: 12px;
     gap: 10px;
     border-radius: 16px;
@@ -1135,16 +1138,17 @@ a:focus-visible {
 
   .field,
   .field-search {
-    flex: 1 1 100%;
+    flex: none;
     min-width: 0;
   }
 
-  .field:not(.field-search) {
-    flex: 1 1 calc(50% - 5px);
+  .field-search {
+    grid-column: 1 / -1;
+    order: 0;
   }
 
-  .field-search {
-    order: -1;
+  .field-sort {
+    grid-column: span 2;
   }
 
   .list-head {
@@ -1177,6 +1181,14 @@ a:focus-visible {
 }
 
 @media (max-width: 380px) {
+  .controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .field-sort {
+    grid-column: 1 / -1;
+  }
+
   .share-btn span {
     display: none;
   }
