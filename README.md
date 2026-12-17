@@ -89,7 +89,7 @@ python3 scripts/build.py
 
 > 授权码 / 应用专用密码只填写在 GitHub Secrets 中，不要提交到仓库，也不要发在聊天里。QQ、163、Gmail 都需要先在邮箱设置中开启 SMTP 并生成授权码。
 
-配置好后，在 **Actions → Weekly email digest → Run workflow** 手动触发一次测试。也可以本地预览邮件内容：
+配置好后，在 **Actions → Weekly email digest → Run workflow** 勾选 **发送一封 SMTP 测试邮件 (test_email)** 并运行一次。测试邮件不依赖周榜是否已经积累完成。也可以本地预览邮件内容：
 
 ```bash
 python3 scripts/send_email.py --dry-run

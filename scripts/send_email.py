@@ -124,21 +124,64 @@ def build_email(data: dict) -> tuple[str, str, str]:
     return subject, body_text, body_html
 
 
+def build_test_email(meta: dict) -> tuple[str, str, str]:
+    """生成一封独立的 SMTP 测试邮件，不依赖周榜是否已经积累完成。"""
+    title = "星速榜 · StarPulse"
+    url = site_url() or "#"
+    if meta.get("status") == "ok":
+        status_text = "当前周榜数据已就绪，正式周报会按每周一 09:00 发送。"
+    else:
+        status_text = "当前周榜仍在积累数据；首份完整周榜准备好后，正式周报会按每周一 09:00 发送。"
+
+    subject = "星速榜｜SMTP 测试邮件"
+    body_text = (
+        "这是一封来自星速榜的测试邮件。\n\n"
+        "如果你收到这封邮件，说明 GitHub Actions 的 SMTP 配置已经生效。\n"
+        f"{status_text}\n\n"
+        f"查看网站：{url}\n"
+    )
+    body_html = f"""<!doctype html>
+<html lang="zh-CN">
+<body style="margin:0;padding:0;background:#f3f4f6;">
+  <div style="max-width:680px;margin:0 auto;padding:24px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',Arial,sans-serif;color:#111827;">
+    <div style="background:#0f172a;border-radius:18px 18px 0 0;padding:26px 26px 22px;color:#fff;">
+      <div style="font-size:13px;letter-spacing:1px;color:#a5b4fc;">STARPULSE · SMTP 测试</div>
+      <div style="font-size:26px;font-weight:800;line-height:1.35;margin-top:8px;">测试邮件</div>
+    </div>
+    <div style="background:#fff;border-radius:0 0 18px 18px;padding:24px 22px;">
+      <p style="font-size:15px;line-height:1.8;margin:0 0 10px;">这是一封来自星速榜的测试邮件。</p>
+      <p style="font-size:15px;line-height:1.8;margin:0 0 10px;">如果你收到这封邮件，说明 GitHub Actions 的 SMTP 配置已经生效。</p>
+      <p style="font-size:13px;line-height:1.7;color:#6b7280;margin:0 0 20px;">{html.escape(status_text)}</p>
+      <div style="text-align:center;">
+        <a href="{html.escape(url, quote=True)}" style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;font-weight:700;border-radius:999px;padding:12px 26px;font-size:14px;">打开星速榜</a>
+      </div>
+    </div>
+    <div style="text-align:center;color:#9ca3af;font-size:11px;margin-top:14px;">{title} · 你可以在 GitHub Actions Secrets 中修改收件邮箱</div>
+  </div>
+</body>
+</html>"""
+    return subject, body_text, body_html
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--dry-run", action="store_true", help="只打印邮件内容，不发送")
+    parser.add_argument("--test", action="store_true", help="发送一封 SMTP 测试邮件，不依赖榜单状态")
     args = parser.parse_args()
 
     data = json.loads(LEADERBOARD_PATH.read_text(encoding="utf-8"))
     meta = data.get("meta") or {}
-    if meta.get("status") != "ok":
-        log("[email] 周榜还在积累数据，跳过本次邮件。")
-        return 0
-    if not data.get("repos"):
-        log("[email] 榜单为空，跳过本次邮件。")
-        return 0
+    if args.test:
+        subject, body_text, body_html = build_test_email(meta)
+    else:
+        if meta.get("status") != "ok":
+            log("[email] 周榜还在积累数据，跳过本次邮件。")
+            return 0
+        if not data.get("repos"):
+            log("[email] 榜单为空，跳过本次邮件。")
+            return 0
+        subject, body_text, body_html = build_email(data)
 
-    subject, body_text, body_html = build_email(data)
     if args.dry_run:
         print("Subject:", subject)
         print(body_text)
@@ -158,6 +201,13 @@ def main() -> int:
             "请在仓库 Actions Secrets 中配置。"
         )
         return 0
+
+    if user and not password:
+        print(
+            "[error] 缺少 SMTP_PASS：请在 Actions Secrets 中填写邮箱的 SMTP 授权码。",
+            file=sys.stderr,
+        )
+        return 1
 
     port = int(port_raw) if port_raw else 465
     if not security:
