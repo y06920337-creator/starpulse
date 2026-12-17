@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="星速榜 StarPulse：每天记录 GitHub star 快照，展示过去 7 天升星最快的项目。">
+  <meta name="theme-color" content="#070b16">
+  <title>星速榜 · StarPulse — 每周升星最快的 GitHub 项目</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('starpulse-theme');
+        document.documentElement.dataset.theme = saved || 'dark';
+      } catch (error) {
+        document.documentElement.dataset.theme = 'dark';
+      }
+    })();
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./" aria-label="星速榜首页">
+        <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+          <defs>
+            <linearGradient id="brand-gradient" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#a78bfa"/>
+              <stop offset="1" stop-color="#7dd3fc"/>
+            </linearGradient>
+          </defs>
+          <rect x="1" y="1" width="38" height="38" rx="12" fill="url(#brand-gradient)"/>
+          <path d="M20 8.5l3.18 6.9 7.53 1.05-5.48 5.3 1.34 7.48L20 25.7l-6.57 3.53 1.34-7.48-5.48-5.3 7.53-1.05L20 8.5z" fill="#08101f"/>
+        </svg>
+        <span class="brand-text">
+          <span class="brand-name">星速榜</span>
+          <span class="brand-sub">StarPulse</span>
+        </span>
+      </a>
+      <div class="header-actions">
+        <button class="icon-btn" id="themeToggle" type="button" aria-label="切换深色或浅色主题" title="切换主题">
+          <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" fill="currentColor"/>
+            <path d="M12 2v3M12 19v3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M2 12h3M19 12h3M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20.5 14.2A8.5 8.5 0 019.8 3.5 8.5 8.5 0 1020.5 14.2z" fill="currentColor"/>
+          </svg>
+        </button>
+        <button class="btn share-btn" id="shareButton" type="button" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 16V4M7 9l5-5 5 5M5 15v4a1 1 0 001 1h12a1 1 0 001-1v-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>生成分享图</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero" aria-labelledby="heroTitle">
+      <div class="eyebrow"><span class="pulse-dot" aria-hidden="true"></span>每天采集 · 真实净增星数</div>
+      <h1 id="heroTitle">每周升星最快的<br><span class="gradient-text">GitHub 项目</span></h1>
+      <p class="lede" id="heroLede">GitHub 不提供历史星数。星速榜每天记录一次 star 快照，再对比 7 天前的数据，按真实净增星数排行。</p>
+      <div class="stats" aria-label="数据概览">
+        <div class="stat">
+          <div class="stat-label">追踪仓库</div>
+          <div class="stat-value" id="statTracked">—</div>
+          <div class="stat-note">近一年新建</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">周增上榜</div>
+          <div class="stat-value" id="statRanked">—</div>
+          <div class="stat-note" id="statRankedNote">默认 ≥1,000 stars</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">覆盖语言</div>
+          <div class="stat-value" id="statLanguages">—</div>
+          <div class="stat-note">可切换筛选</div>
+        </div>
+      </div>
+      <p class="updated" id="updatedLine">正在加载数据…</p>
+    </section>
+
+    <section class="state-card loading-card" id="loadingState" aria-live="polite">
+      <div class="warmup-visual" aria-hidden="true">
+        <div class="warmup-ring"></div>
+        <span class="warmup-star">★</span>
+      </div>
+      <p>正在加载最新榜单…</p>
+    </section>
+
+    <section class="state-card warmup-card" id="warmupState" hidden>
+      <div class="warmup-visual" aria-hidden="true">
+        <div class="warmup-ring"></div>
+        <span class="warmup-star">★</span>
+      </div>
+      <h2>正在积累 star 快照</h2>
+      <p id="warmupIntro">GitHub 不提供历史星数，所以首份周榜需要从首次采集起等待 7 天，才能拿到完整的 7 天差值。之后每天自动更新。</p>
+      <div class="progress" aria-hidden="true"><div id="warmupBar"></div></div>
+      <div class="warmup-meta">
+        <span id="warmupProgressText">—</span>
+        <span id="warmupTracked">—</span>
+      </div>
+      <p class="warmup-date" id="warmupEta">—</p>
+    </section>
+
+    <section class="state-card error-card" id="errorState" hidden>
+      <div class="error-mark" aria-hidden="true">!</div>
+      <h2>榜单加载失败</h2>
+      <p id="errorText">请稍后重试。</p>
+      <button class="btn primary" id="retryButton" type="button">重试</button>
+    </section>
+
+    <section class="leaderboard" id="leaderboardSection" hidden aria-labelledby="listTitle">
+      <div class="controls" role="search" aria-label="筛选榜单">
+        <label class="field field-search">
+          <span class="field-label">搜索项目</span>
+          <input id="searchInput" type="search" placeholder="项目名、简介或语言…" autocomplete="off" spellcheck="false">
+        </label>
+        <label class="field">
+          <span class="field-label">语言</span>
+          <select id="languageSelect">
+            <option value="">全部语言</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="field-label">最低 star</span>
+          <input id="minStarsInput" type="number" inputmode="numeric" min="1000" step="500" value="1000">
+        </label>
+      </div>
+
+      <div class="list-head">
+        <div>
+          <h2 id="listTitle">本周飙升榜</h2>
+          <p class="list-sub" id="listSub">按近 7 天净增 star 数排序</p>
+        </div>
+        <div class="list-tools">
+          <span class="count-pill" id="matchCount" role="status">— 个项目</span>
+          <button class="text-btn" id="resetFilters" type="button" hidden>清除筛选</button>
+        </div>
+      </div>
+
+      <div class="board" id="board" role="table" aria-label="周增星排行榜">
+        <div class="board-head" role="row">
+          <div role="columnheader">#</div>
+          <div role="columnheader">项目</div>
+          <div class="num" role="columnheader">周增</div>
+          <div class="num" role="columnheader">总星</div>
+          <div role="columnheader">语言</div>
+          <div role="columnheader">创建</div>
+        </div>
+        <div id="repoRows" role="rowgroup"></div>
+      </div>
+
+      <div class="empty-state" id="emptyState" hidden>
+        <div class="empty-mark" aria-hidden="true">⌕</div>
+        <h3>没有符合条件的项目</h3>
+        <p>换个关键词，或降低最低 star 门槛再试试。</p>
+      </div>
+
+      <div class="more-wrap">
+        <button class="btn" id="loadMore" type="button" hidden>加载更多</button>
+        <span class="muted" id="shownCount"></span>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <p>周增 = 今日总 star 数 − 窗口起点时的总 star 数。数据来自 GitHub Search API，每天自动采集一次。</p>
+      <p>仅统计近一年新建、star 达到公开门槛的项目；已排除 fork、镜像、awesome/教程类仓库，以及大厂/知名组织的项目。</p>
+      <p>数据与页面开源于 <a id="repoLink" href="#" target="_blank" rel="noopener noreferrer" hidden>GitHub 仓库</a><span id="repoLinkFallback">GitHub 仓库</span>。</p>
+    </footer>
+  </main>
+
+  <dialog class="share-dialog" id="shareDialog" aria-labelledby="shareTitle">
+    <div class="share-inner">
+      <div class="modal-head">
+        <h2 id="shareTitle">分享本周榜单</h2>
+        <button class="icon-btn close-btn" id="closeDialog" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="share-preview"><img id="sharePreview" alt="榜单分享图预览"></div>
+      <p class="share-hint">图片包含当前筛选结果中的 Top 10。数据窗口和项目信息以生成时为准；手机端如果无法直接下载，可以长按预览图保存。</p>
+      <div class="modal-actions">
+        <button class="btn primary" id="downloadImage" type="button">下载图片</button>
+        <button class="btn" id="nativeShare" type="button" hidden>分享到…</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <noscript><p class="noscript">这个页面需要启用 JavaScript 才能加载榜单。</p></noscript>
+  <script src="assets/app.js"></script>
+</body>
+</html>
